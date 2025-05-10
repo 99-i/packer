@@ -1,27 +1,13 @@
-import { getTexturePacks } from '$lib/storage';
-import { error } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
-import type { TexturePack } from '../../../types';
+import { getTexturePackById } from '$lib/api';
 
 export const load: PageLoad = ({ params }) => {
 	const id = params.id;
 
-	const texturePacks = getTexturePacks();
-
-	let texturePack: TexturePack | undefined;
-
-	for (let i = 0; i < texturePacks.length; i++) {
-		if (texturePacks[i].id === id) {
-			texturePack = texturePacks[i];
-		}
-	}
-
-	if (!texturePack) {
-		error(404, 'Cannot find texture pack');
-	}
+	const texturePack = getTexturePackById(id);
 
 	return {
 		currentTexturePack: texturePack,
-		title: `Edit ${(texturePack as TexturePack).name}`
+		title: `Edit ${texturePack.name}`
 	}
 };

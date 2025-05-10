@@ -5,17 +5,24 @@
 	"1.8.9": {
 		"blocks": {
 			"beacon": {
-				"prettyName": "Beacon"
+				"prettyName": "Beacon",
+				"type": "simpleCube"
 			},
 			"bedrock": {
-				"prettyName": "Bedrock"
+				"prettyName": "Bedrock",
+				"type": "simpleCube"
 			},
 			"bookshelf": {
-				"prettyName": "Bookshelf"
+				"prettyName": "Bookshelf",
+				"type": "simpleCube"
 			},
 			"brick": {
-				"prettyName": "Bricks"
+				"prettyName": "Bricks",
+				"type": "simpleCube"
 			}
 		}
+	},
+	"1.16.5": {
+		"blocks": []
 	}
 }

@@ -1,5 +1,5 @@
-import {browser} from "$app/environment"
-import {invalidateAll} from "$app/navigation"
+import { browser } from "$app/environment"
+import type { JavaVersion, TexturePack } from "../types"
 
 export const getTexturePacks = (): TexturePack[] => {
 	if (!browser) return []
@@ -16,7 +16,6 @@ export const getTexturePacks = (): TexturePack[] => {
 export const createTexturePack = (id: string, name: string, version: JavaVersion) => {
 	const packs = getTexturePacks()
 
-
 	packs.push({
 		id, name, version, lastModified: new Date()
 	})
@@ -25,10 +24,7 @@ export const createTexturePack = (id: string, name: string, version: JavaVersion
 }
 
 export const deleteTexturePack = (id: string) => {
-	console.log(id)
 	const packs = getTexturePacks().filter(p => p.id !== id)
-
-	console.log(packs)
 
 	localStorage.setItem('texturePacks', JSON.stringify(packs))
 }
