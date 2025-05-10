@@ -12,13 +12,12 @@ export interface TexturePack {
 }
 
 export type TexturePackBlockData = {
-	name: string;
 	prettyName: string;
-}[];
+};
 
 // for a single texture pack
 export interface TexturePackData {
-	blocks: TexturePackBlockData;
+	blocks: Record<string, TexturePackBlockData>;
 }
 
 // /static/data/texture-packs.json

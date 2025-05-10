@@ -17,8 +17,8 @@
 	</div>
 
 	<div class="mt-4 flex flex-wrap gap-4">
-		{#each data.texturePackData.blocks as tp}
-			<BlockCard prettyName={tp.prettyName} tpId={data.currentTexturePack.id} name={tp.name} />
+		{#each Object.entries(data.texturePackData.blocks) as tp}
+			<BlockCard prettyName={tp[1].prettyName} tpId={data.currentTexturePack.id} name={tp[0]} />
 		{/each}
 	</div>
 </div>

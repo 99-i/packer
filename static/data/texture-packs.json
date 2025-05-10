@@ -3,23 +3,19 @@
 		"blocks": []
 	},
 	"1.8.9": {
-		"blocks": [
-			{
-				"name": "beacon",
+		"blocks": {
+			"beacon": {
 				"prettyName": "Beacon"
 			},
-			{
-				"name": "bedrock",
+			"bedrock": {
 				"prettyName": "Bedrock"
 			},
-			{
-				"name": "bookshelf",
+			"bookshelf": {
 				"prettyName": "Bookshelf"
 			},
-			{
-				"name": "brick",
+			"brick": {
 				"prettyName": "Bricks"
 			}
-		]
+		}
 	}
 }

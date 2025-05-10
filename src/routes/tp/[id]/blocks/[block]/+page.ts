@@ -28,7 +28,8 @@ export const load: PageLoad = async ({ fetch, params }) => {
 
 	return {
 		texturePackData,
+		block: params.block,
 		currentTexturePack: texturePack,
-		title: params.block
+		title: texturePackData.blocks[params.block].prettyName
 	};
 };
