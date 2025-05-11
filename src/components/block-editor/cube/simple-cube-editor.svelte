@@ -9,6 +9,4 @@
 	console.log(tp);
 </script>
 
-<div class="grow">
-<canvas class="bg-slate-100"></canvas>
-</div>
+<canvas id="workspace" class="w-full h-full bg-green-100"></canvas>
