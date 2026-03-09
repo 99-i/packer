@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { PageData } from '../$types';
+	import type { PageData } from './$types';
 	import BlockCard from '../../../../components/block-card.svelte';
 
 	const { data }: { data: PageData } = $props();

@@ -11,14 +11,25 @@ export interface TexturePack {
 	lastModified: Date;
 }
 
-export type TexturePackBlockData = {
-	prettyName: string;
-};
+export type CubeFace = 'up' | 'down' | 'north' | 'south' | 'east' | 'west';
 
-// for a single texture pack
+export interface InternalSimpleCubeBlock {
+	type: 'simpleCube';
+	id: string;
+	prettyName: string;
+	textures: Record<CubeFace, string>;
+	modelHints: {
+		parent?: string;
+		sourceModelFile?: string;
+	};
+}
+
+export type InternalBlockDefinition = InternalSimpleCubeBlock;
+
+export type TexturePackBlockData = InternalBlockDefinition;
+
 export interface TexturePackData {
 	blocks: Record<string, TexturePackBlockData>;
 }
 
-// /static/data/texture-packs.json
 export type TexturePackDatas = Record<JavaVersion, TexturePackData>;
