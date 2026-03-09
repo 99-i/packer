@@ -1,210 +1,156 @@
 <script lang="ts">
-	import type { TexturePack, TexturePackBlockData } from '../../../types';
+	import { getBlockFaces, saveBlockFaces, type BlockFaces } from '$lib/storage';
+	import type { CubeFace, TexturePack, TexturePackBlockData } from '../../../types';
 	import { onMount } from 'svelte';
 
-	const { tp, blockData }: { tp: TexturePack; blockData: TexturePackBlockData } = $props();
+	const {
+		tp,
+		blockId,
+		blockData
+	}: { tp: TexturePack; blockId: string; blockData: TexturePackBlockData } = $props();
 
 	const GRID_SIZE = 16;
 	const PIXEL_SIZE = 24;
 	const CANVAS_SIZE = GRID_SIZE * PIXEL_SIZE;
 
-	type Pixel = [number, number, number, number];
 	type Tool = 'pencil' | 'eraser' | 'fill' | 'eyedropper';
 
 	let canvas: HTMLCanvasElement;
 	let ctx: CanvasRenderingContext2D;
 	let currentColor = $state('#ff0000');
 	let activeTool = $state<Tool>('pencil');
+	let activeFace = $state<CubeFace>('north');
 	let mouseDown = false;
+	let saveStatus = $state<'idle' | 'saved'>('idle');
 
-	let undoStack: Uint8ClampedArray[] = [];
-	let redoStack: Uint8ClampedArray[] = [];
+	let faces = $state<BlockFaces>(getBlockFaces(tp.id, blockId));
+	let undoStack: BlockFaces[] = [];
+	let redoStack: BlockFaces[] = [];
 
-	const blankPixels = (): Uint8ClampedArray => {
-		const pixels = new Uint8ClampedArray(GRID_SIZE * GRID_SIZE * 4);
-		for (let i = 0; i < pixels.length; i += 4) {
-			pixels[i + 3] = 255;
-		}
-		return pixels;
-	};
+	const faceOrder: CubeFace[] = ['north', 'south', 'east', 'west', 'up', 'down'];
 
-	let pixelData = $state(blankPixels());
+	const cloneFaces = (value: BlockFaces): BlockFaces => structuredClone(value);
 
-	const hexToRgba = (hex: string): Pixel => {
-		const value = hex.replace('#', '');
-		const parsed = Number.parseInt(value, 16);
-		return [(parsed >> 16) & 255, (parsed >> 8) & 255, parsed & 255, 255];
-	};
-
-	const getPixelOffset = (x: number, y: number): number => (y * GRID_SIZE + x) * 4;
-
-	const getPixel = (x: number, y: number): Pixel => {
-		const offset = getPixelOffset(x, y);
-		return [pixelData[offset], pixelData[offset + 1], pixelData[offset + 2], pixelData[offset + 3]];
-	};
-
-	const colorsMatch = (a: Pixel, b: Pixel): boolean =>
-		a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
-
-	const setPixel = (x: number, y: number, color: Pixel): void => {
-		const offset = getPixelOffset(x, y);
-		pixelData[offset] = color[0];
-		pixelData[offset + 1] = color[1];
-		pixelData[offset + 2] = color[2];
-		pixelData[offset + 3] = color[3];
-	};
+	const getIndex = (x: number, y: number): number => y * GRID_SIZE + x;
 
 	const captureState = (): void => {
-		undoStack.push(pixelData.slice());
-		if (undoStack.length > 100) {
-			undoStack.shift();
-		}
+		undoStack.push(cloneFaces(faces));
+		if (undoStack.length > 100) undoStack.shift();
 		redoStack = [];
+		saveStatus = 'idle';
 	};
 
 	const drawCanvas = (): void => {
-		if (!ctx) {
-			return;
-		}
-
+		if (!ctx) return;
 		ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 		ctx.imageSmoothingEnabled = false;
 
+		const currentFace = faces[activeFace];
 		for (let y = 0; y < GRID_SIZE; y++) {
 			for (let x = 0; x < GRID_SIZE; x++) {
-				const [r, g, b, a] = getPixel(x, y);
-				ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+				ctx.fillStyle = currentFace[getIndex(x, y)];
 				ctx.fillRect(x * PIXEL_SIZE, y * PIXEL_SIZE, PIXEL_SIZE, PIXEL_SIZE);
 			}
 		}
 
 		ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
-		ctx.lineWidth = 1;
 		for (let i = 0; i <= GRID_SIZE; i++) {
-			const offset = i * PIXEL_SIZE;
+			const off = i * PIXEL_SIZE;
 			ctx.beginPath();
-			ctx.moveTo(offset, 0);
-			ctx.lineTo(offset, CANVAS_SIZE);
+			ctx.moveTo(off, 0);
+			ctx.lineTo(off, CANVAS_SIZE);
 			ctx.stroke();
-
 			ctx.beginPath();
-			ctx.moveTo(0, offset);
-			ctx.lineTo(CANVAS_SIZE, offset);
+			ctx.moveTo(0, off);
+			ctx.lineTo(CANVAS_SIZE, off);
 			ctx.stroke();
 		}
 	};
 
-	const floodFill = (startX: number, startY: number, replacement: Pixel): void => {
-		const target = getPixel(startX, startY);
-		if (colorsMatch(target, replacement)) {
-			return;
-		}
-
-		const queue: Array<[number, number]> = [[startX, startY]];
-		while (queue.length > 0) {
-			const [x, y] = queue.pop()!;
-			if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) {
-				continue;
-			}
-			if (!colorsMatch(getPixel(x, y), target)) {
-				continue;
-			}
-
-			setPixel(x, y, replacement);
-			queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-		}
-	};
-
-	const canvasCoordinates = (event: MouseEvent): [number, number] | null => {
+	const coords = (event: MouseEvent): [number, number] | null => {
 		const rect = canvas.getBoundingClientRect();
 		const x = Math.floor(((event.clientX - rect.left) / rect.width) * GRID_SIZE);
 		const y = Math.floor(((event.clientY - rect.top) / rect.height) * GRID_SIZE);
-		if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) {
-			return null;
-		}
+		if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return null;
 		return [x, y];
 	};
 
-	const paint = (event: MouseEvent, shouldCapture: boolean): void => {
-		const coords = canvasCoordinates(event);
-		if (!coords) {
-			return;
+	const floodFill = (sx: number, sy: number, replacement: string) => {
+		const face = [...faces[activeFace]];
+		const target = face[getIndex(sx, sy)];
+		if (target === replacement) return;
+		const queue: Array<[number, number]> = [[sx, sy]];
+		while (queue.length) {
+			const [x, y] = queue.pop()!;
+			if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) continue;
+			const idx = getIndex(x, y);
+			if (face[idx] !== target) continue;
+			face[idx] = replacement;
+			queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
 		}
-		const [x, y] = coords;
+		faces = { ...faces, [activeFace]: face };
+	};
 
-		if (shouldCapture && activeTool !== 'eyedropper') {
-			captureState();
-		}
+	const paint = (event: MouseEvent, capture: boolean) => {
+		const xy = coords(event);
+		if (!xy) return;
+		const [x, y] = xy;
+		if (capture && activeTool !== 'eyedropper') captureState();
 
+		const face = [...faces[activeFace]];
+		const idx = getIndex(x, y);
 		if (activeTool === 'eyedropper') {
-			const [r, g, b] = getPixel(x, y);
-			currentColor = `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+			currentColor = face[idx];
 			activeTool = 'pencil';
 		} else if (activeTool === 'fill') {
-			floodFill(x, y, hexToRgba(currentColor));
+			floodFill(x, y, currentColor);
 		} else {
-			setPixel(x, y, activeTool === 'eraser' ? [255, 255, 255, 255] : hexToRgba(currentColor));
+			face[idx] = activeTool === 'eraser' ? '#ffffff' : currentColor;
+			faces = { ...faces, [activeFace]: face };
 		}
-
 		drawCanvas();
 	};
 
-	const onPointerDown = (event: MouseEvent): void => {
-		mouseDown = true;
-		paint(event, true);
+	const save = () => {
+		saveBlockFaces(tp.id, blockId, faces);
+		saveStatus = 'saved';
 	};
 
-	const onPointerMove = (event: MouseEvent): void => {
-		if (!mouseDown || activeTool === 'fill' || activeTool === 'eyedropper') {
-			return;
-		}
-		paint(event, false);
-	};
-
-	const onPointerUp = (): void => {
-		mouseDown = false;
-	};
-
-	const undo = (): void => {
+	const undo = () => {
 		const prev = undoStack.pop();
-		if (!prev) {
-			return;
-		}
-		redoStack.push(pixelData.slice());
-		pixelData = prev;
+		if (!prev) return;
+		redoStack.push(cloneFaces(faces));
+		faces = prev;
 		drawCanvas();
 	};
 
-	const redo = (): void => {
+	const redo = () => {
 		const next = redoStack.pop();
-		if (!next) {
-			return;
-		}
-		undoStack.push(pixelData.slice());
-		pixelData = next;
-		drawCanvas();
-	};
-
-	const clearCanvas = (): void => {
-		captureState();
-		pixelData = blankPixels();
+		if (!next) return;
+		undoStack.push(cloneFaces(faces));
+		faces = next;
 		drawCanvas();
 	};
 
 	onMount(() => {
 		ctx = canvas.getContext('2d')!;
 		drawCanvas();
-		window.addEventListener('mouseup', onPointerUp);
+		window.addEventListener('mouseup', () => (mouseDown = false));
+	});
 
-		return () => {
-			window.removeEventListener('mouseup', onPointerUp);
-		};
+	$effect(() => {
+		drawCanvas();
 	});
 </script>
 
 <div class="flex h-full w-full flex-col gap-3 bg-slate-100 p-3">
 	<div class="flex flex-wrap items-center gap-2">
 		<div class="font-semibold">{tp.name} · {blockData.prettyName}</div>
+		{#each faceOrder as face}
+			<button class="btn" onclick={() => (activeFace = face)}>{face}</button>
+		{/each}
+	</div>
+	<div class="flex flex-wrap items-center gap-2">
 		<input type="color" bind:value={currentColor} class="h-10 w-10 border p-0" />
 		<button class="btn" onclick={() => (activeTool = 'pencil')}>Pencil</button>
 		<button class="btn" onclick={() => (activeTool = 'eraser')}>Eraser</button>
@@ -212,9 +158,12 @@
 		<button class="btn" onclick={() => (activeTool = 'eyedropper')}>Eyedropper</button>
 		<button class="btn" onclick={undo}>Undo</button>
 		<button class="btn" onclick={redo}>Redo</button>
-		<button class="btn-red" onclick={clearCanvas}>Clear</button>
+		<button class="btn-green" onclick={save}>Save</button>
+		{#if saveStatus === 'saved'}
+			<span class="text-sm font-semibold text-green-700">Saved</span>
+		{/if}
 	</div>
-	<p class="text-sm text-slate-700">Active tool: {activeTool}</p>
+	<p class="text-sm text-slate-700">Face: {activeFace} · Tool: {activeTool}</p>
 	<div class="flex-1 overflow-auto">
 		<canvas
 			bind:this={canvas}
@@ -222,8 +171,14 @@
 			height={CANVAS_SIZE}
 			class="border bg-white"
 			style="image-rendering: pixelated; touch-action: none;"
-			onmousedown={onPointerDown}
-			onmousemove={onPointerMove}
+			onmousedown={(e) => {
+				mouseDown = true;
+				paint(e, true);
+			}}
+			onmousemove={(e) => {
+				if (!mouseDown || activeTool === 'fill' || activeTool === 'eyedropper') return;
+				paint(e, false);
+			}}
 		></canvas>
 	</div>
 </div>

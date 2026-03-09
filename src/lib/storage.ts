@@ -2,9 +2,22 @@ import { browser } from '$app/environment';
 import type { JavaVersion, TexturePack } from '../types';
 
 const STORAGE_KEY = 'texturePacks';
+const BLOCK_STORAGE_KEY = 'texturePackBlocks';
+
+export type FaceGrid = string[];
+export type BlockFaces = Record<'up' | 'down' | 'north' | 'south' | 'east' | 'west', FaceGrid>;
 
 const persistTexturePacks = (packs: TexturePack[]): void => {
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(packs));
+};
+
+const blockStorage = (): Record<string, BlockFaces> => {
+	if (!browser) return {};
+	return JSON.parse(localStorage.getItem(BLOCK_STORAGE_KEY) || '{}');
+};
+
+const writeBlockStorage = (data: Record<string, BlockFaces>): void => {
+	localStorage.setItem(BLOCK_STORAGE_KEY, JSON.stringify(data));
 };
 
 export const getTexturePacks = (): TexturePack[] => {
@@ -63,4 +76,30 @@ export const exportTexturePacks = (): string => JSON.stringify(getTexturePacks()
 export const deleteTexturePack = (id: string) => {
 	const packs = getTexturePacks().filter((pack) => pack.id !== id);
 	persistTexturePacks(packs);
+};
+
+const blockKey = (tpId: string, blockId: string): string => `${tpId}:${blockId}`;
+
+const createEmptyFace = (): FaceGrid => new Array(16 * 16).fill('#ffffff');
+
+export const createEmptyBlockFaces = (): BlockFaces => ({
+	up: createEmptyFace(),
+	down: createEmptyFace(),
+	north: createEmptyFace(),
+	south: createEmptyFace(),
+	east: createEmptyFace(),
+	west: createEmptyFace()
+});
+
+export const saveBlockFaces = (tpId: string, blockId: string, faces: BlockFaces): void => {
+	if (!browser) return;
+	const all = blockStorage();
+	all[blockKey(tpId, blockId)] = faces;
+	writeBlockStorage(all);
+};
+
+export const getBlockFaces = (tpId: string, blockId: string): BlockFaces => {
+	if (!browser) return createEmptyBlockFaces();
+	const all = blockStorage();
+	return all[blockKey(tpId, blockId)] || createEmptyBlockFaces();
 };

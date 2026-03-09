@@ -4,23 +4,22 @@
 
 	const {
 		tp,
+		blockName,
 		blockData
 	}: { tp: TexturePack; blockName: string; blockData: TexturePackBlockData } = $props();
-
-	console.log(tp);
 </script>
 
 <div>
-	<div class="flex flex-col border h-[calc(100vh-6rem)]">
+	<div class="flex h-[calc(100vh-6rem)] flex-col border">
 		<div class="bg-slate-100">
-			<p class="text-2xl font-semibold mx-4 my-1">Block Editor: {blockData.prettyName}</p>
+			<p class="mx-4 my-1 text-2xl font-semibold">Block Editor: {blockData.prettyName}</p>
 		</div>
-		<div class="flex bg-red-100 w-full flex-1 justify-evenly items-center overflow-auto ">
-    <div class="w-full h-full aspect-video">
-			{#if blockData.type === "simpleCube"}
-				<SimpleCubeEditor  tp={tp} blockData={blockData} />
-			{/if}
-		</div>
+		<div class="flex w-full flex-1 items-center justify-evenly overflow-auto bg-red-100">
+			<div class="aspect-video h-full w-full">
+				{#if blockData.type === 'simpleCube'}
+					<SimpleCubeEditor {tp} blockId={blockName} {blockData} />
+				{/if}
+			</div>
 		</div>
 	</div>
 </div>
